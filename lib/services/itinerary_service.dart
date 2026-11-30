@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/itinerary.dart';
+import 'offline_cache.dart';
 
 /// 사용자에게 그대로 보여줄 수 있는 장소·일정 오류.
 class ItineraryException implements Exception {
@@ -14,40 +15,57 @@ class ItineraryException implements Exception {
 }
 
 class ItineraryService {
-  const ItineraryService(this._client);
+  const ItineraryService(this._client, this._cache);
 
   final SupabaseClient _client;
+  final OfflineCache _cache;
 
   Stream<List<Place>> watchPlaces(String roomId) {
-    return _client
-        .from('places')
-        .stream(primaryKey: ['id'])
-        .eq('room_id', roomId)
+    return _cache
+        .watchRows(
+          'places:$roomId',
+          () => _client
+              .from('places')
+              .stream(primaryKey: ['id'])
+              .eq('room_id', roomId),
+        )
         .map((rows) => rows.map(Place.fromJson).toList());
   }
 
   Stream<List<PlaceVote>> watchPlaceVotes(String roomId) {
-    return _client
-        .from('place_votes')
-        .stream(primaryKey: ['place_id', 'user_id'])
-        .eq('room_id', roomId)
+    return _cache
+        .watchRows(
+          'place_votes:$roomId',
+          () => _client
+              .from('place_votes')
+              .stream(primaryKey: ['place_id', 'user_id'])
+              .eq('room_id', roomId),
+        )
         .map((rows) => rows.map(PlaceVote.fromJson).toList());
   }
 
   Stream<List<ItineraryDay>> watchDays(String roomId) {
-    return _client
-        .from('itinerary_days')
-        .stream(primaryKey: ['id'])
-        .eq('room_id', roomId)
-        .order('day_number', ascending: true)
+    return _cache
+        .watchRows(
+          'itinerary_days:$roomId',
+          () => _client
+              .from('itinerary_days')
+              .stream(primaryKey: ['id'])
+              .eq('room_id', roomId)
+              .order('day_number', ascending: true),
+        )
         .map((rows) => rows.map(ItineraryDay.fromJson).toList());
   }
 
   Stream<List<ItineraryItem>> watchItems(String roomId) {
-    return _client
-        .from('itinerary_items')
-        .stream(primaryKey: ['id'])
-        .eq('room_id', roomId)
+    return _cache
+        .watchRows(
+          'itinerary_items:$roomId',
+          () => _client
+              .from('itinerary_items')
+              .stream(primaryKey: ['id'])
+              .eq('room_id', roomId),
+        )
         .map((rows) => rows.map(ItineraryItem.fromJson).toList());
   }
 

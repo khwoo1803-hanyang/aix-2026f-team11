@@ -5,6 +5,7 @@ import '../../../models/itinerary.dart';
 import '../../../providers/chat_provider.dart';
 import '../../../providers/itinerary_provider.dart';
 import '../../../providers/room_provider.dart';
+import '../../../services/offline_cache.dart';
 import '../../../services/itinerary_service.dart';
 import '../chat/chat_sheet.dart';
 
@@ -42,7 +43,7 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
     } on ItineraryException catch (error) {
       if (mounted) _showMessage(error.message);
     } catch (_) {
-      if (mounted) _showMessage('네트워크 상태를 확인해 주세요.');
+      if (mounted) _showMessage(networkErrorMessage);
     }
     return false;
   }

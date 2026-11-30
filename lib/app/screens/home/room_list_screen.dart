@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../models/travel_room.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/room_provider.dart';
+import '../../../services/offline_cache.dart';
 import '../../../services/room_service.dart';
 import '../../travel_theme.dart';
 import '../room/room_screen.dart';
@@ -44,8 +45,15 @@ class RoomListScreen extends ConsumerWidget {
       if (context.mounted) _openRoom(context, roomId);
     } on InvalidInviteCodeException {
       if (context.mounted) _showMessage(context, '없는 초대 코드입니다. 다시 확인해 주세요.');
-    } catch (_) {
-      if (context.mounted) _showMessage(context, '입장하지 못했습니다.');
+    } catch (error) {
+      if (context.mounted) {
+        _showMessage(
+          context,
+          isNetworkError(error)
+              ? '입장하지 못했어요. $networkErrorMessage'
+              : '입장하지 못했습니다.',
+        );
+      }
     }
   }
 

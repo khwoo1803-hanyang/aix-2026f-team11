@@ -3,9 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/travel_room.dart';
 import '../services/room_service.dart';
 import '../services/supabase_client.dart';
+import 'offline_provider.dart';
 
 final roomServiceProvider = Provider<RoomService>((ref) {
-  return RoomService(supabase);
+  return RoomService(supabase, ref.watch(offlineCacheProvider));
 });
 
 final myRoomsProvider = FutureProvider<List<TravelRoom>>((ref) {
@@ -17,7 +18,9 @@ final roomProvider = StreamProvider.family<TravelRoom, String>((ref, roomId) {
   return ref.watch(roomServiceProvider).watchRoom(roomId);
 });
 
-final roomMembersProvider =
-    FutureProvider.family<List<RoomMember>, String>((ref, roomId) {
+final roomMembersProvider = FutureProvider.family<List<RoomMember>, String>((
+  ref,
+  roomId,
+) {
   return ref.watch(roomServiceProvider).fetchMembers(roomId);
 });

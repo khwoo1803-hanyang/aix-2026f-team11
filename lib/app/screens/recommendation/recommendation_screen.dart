@@ -6,6 +6,7 @@ import '../../../providers/condition_provider.dart';
 import '../../../providers/destination_provider.dart';
 import '../../../providers/recommendation_provider.dart';
 import '../../../services/destination_service.dart';
+import '../../../services/offline_cache.dart';
 import '../../../services/recommendation_service.dart';
 import '../chat/chat_sheet.dart';
 
@@ -41,7 +42,7 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
     } on RecommendationException catch (error) {
       message = error.message;
     } catch (_) {
-      message = '네트워크 상태를 확인해 주세요.';
+      message = networkErrorMessage;
     }
     if (!mounted) return;
     setState(() => _requesting = false);
@@ -65,7 +66,7 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
     } on DestinationException catch (error) {
       message = error.message;
     } catch (_) {
-      message = '네트워크 상태를 확인해 주세요.';
+      message = networkErrorMessage;
     }
     if (!mounted) return;
     setState(() => _adding.remove(item.id));

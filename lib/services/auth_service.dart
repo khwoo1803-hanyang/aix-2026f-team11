@@ -1,15 +1,23 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'offline_cache.dart';
+
 enum SignUpResult { signedIn, needsEmailConfirmation }
 
 class AuthService {
-  const AuthService(this._client);
+  const AuthService(this._client, this._cache);
 
   final SupabaseClient _client;
+  final OfflineCache _cache;
 
+  /// 앱을 다시 켜면 기기에 저장된 로그인 정보로 바로 들어간다.
+  /// 오프라인이라 토큰을 새로 받지 못해도 로그아웃하지 않고, 연결되면 다시 받는다.
   Stream<Session?> sessionChanges() async* {
     yield _client.auth.currentSession;
-    yield* _client.auth.onAuthStateChange.map((state) => state.session);
+    yield* _client.auth.onAuthStateChange.map((state) {
+      if (state.event == AuthChangeEvent.signedOut) _cache.clear();
+      return state.session;
+    });
   }
 
   Future<void> signIn({required String email, required String password}) {
@@ -31,11 +39,15 @@ class AuthService {
         : SignUpResult.signedIn;
   }
 
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut() async {
+    await _cache.clear();
+    await _client.auth.signOut();
+  }
 }
 
 /// 로그인 실패 원인을 사용자에게 보여줄 문장으로 바꾼다.
 String describeAuthError(Object error) {
+  if (isNetworkError(error)) return networkErrorMessage;
   if (error is AuthException) {
     final message = error.message.toLowerCase();
     if (message.contains('invalid login credentials')) {
@@ -52,5 +64,5 @@ String describeAuthError(Object error) {
     }
     return error.message;
   }
-  return '네트워크 상태를 확인한 뒤 다시 시도해 주세요.';
+  return networkErrorMessage;
 }
