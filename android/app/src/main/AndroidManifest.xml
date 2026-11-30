@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 릴리스 APK에서 Supabase 서버에 연결하려면 필요하다 (디버그용 설정에만 있었다). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="travel_planner"
+        android:label="여행 계획"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
