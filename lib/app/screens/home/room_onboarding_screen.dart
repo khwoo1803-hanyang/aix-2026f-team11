@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/travel_room.dart';
 import '../../../providers/room_provider.dart';
+import '../../../services/offline_cache.dart';
 import '../../travel_theme.dart';
 import '../room/invite_code_card.dart';
 
@@ -66,11 +67,13 @@ class _RoomOnboardingState extends ConsumerState<RoomOnboardingScreen> {
         _step = 2;
         _creating = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _creating = false;
-        _error = '여행방을 만들지 못했습니다. 다시 시도해 주세요.';
+        _error = isNetworkError(error)
+            ? '여행방을 만들지 못했어요. $networkErrorMessage'
+            : '여행방을 만들지 못했습니다. 다시 시도해 주세요.';
       });
     }
   }

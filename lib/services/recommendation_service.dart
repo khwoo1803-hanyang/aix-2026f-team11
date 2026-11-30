@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/recommendation.dart';
+import 'offline_cache.dart';
 
 /// 사용자에게 그대로 보여줄 수 있는 여행지 추천 오류.
 class RecommendationException implements Exception {
@@ -13,16 +16,21 @@ class RecommendationException implements Exception {
 }
 
 class RecommendationService {
-  const RecommendationService(this._client);
+  const RecommendationService(this._client, this._cache);
 
   final SupabaseClient _client;
+  final OfflineCache _cache;
 
   Stream<List<Recommendation>> watchRecommendations(String roomId) {
-    return _client
-        .from('destination_recommendations')
-        .stream(primaryKey: ['id'])
-        .eq('room_id', roomId)
-        .order('created_at', ascending: false)
+    return _cache
+        .watchRows(
+          'destination_recommendations:$roomId',
+          () => _client
+              .from('destination_recommendations')
+              .stream(primaryKey: ['id'])
+              .eq('room_id', roomId)
+              .order('created_at', ascending: false),
+        )
         .map((rows) => rows.map(Recommendation.fromJson).toList());
   }
 
@@ -30,14 +38,22 @@ class RecommendationService {
   /// 받은 추천 개수를 돌려준다.
   Future<int> request(String roomId) async {
     try {
-      final response = await _client.functions.invoke(
-        'recommend-destinations',
-        body: {'room_id': roomId},
-      );
+      final response = await _client.functions
+          .invoke('recommend-destinations', body: {'room_id': roomId})
+          .timeout(aiTimeout);
       final data = response.data as Map<String, dynamic>;
       return data['count'] as int? ?? 0;
     } on FunctionException catch (error) {
       throw describeRecommendationError(error.details);
+    } on TimeoutException {
+      throw const RecommendationException(
+        'AI 응답이 늦어지고 있어요. 추천이 끝나면 화면에 자동으로 나타나요.',
+      );
+    } catch (error) {
+      if (isNetworkError(error)) {
+        throw const RecommendationException(networkErrorMessage);
+      }
+      rethrow;
     }
   }
 }

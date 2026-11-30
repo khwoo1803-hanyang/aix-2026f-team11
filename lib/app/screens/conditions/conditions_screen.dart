@@ -6,6 +6,7 @@ import '../../../providers/chat_provider.dart';
 import '../../../providers/condition_provider.dart';
 import '../../../providers/room_provider.dart';
 import '../../../services/condition_service.dart';
+import '../../../services/offline_cache.dart';
 import '../../travel_theme.dart';
 import '../chat/chat_sheet.dart';
 
@@ -46,7 +47,7 @@ class _ConditionsScreenState extends ConsumerState<ConditionsScreen> {
     } on ConditionException catch (error) {
       message = error.message;
     } catch (_) {
-      message = '네트워크 상태를 확인해 주세요.';
+      message = networkErrorMessage;
     }
     if (!mounted) return;
     setState(() => _extracting = false);
@@ -71,7 +72,7 @@ class _ConditionsScreenState extends ConsumerState<ConditionsScreen> {
     } on ConditionException catch (error) {
       if (mounted) _showMessage(error.message);
     } catch (_) {
-      if (mounted) _showMessage('네트워크 상태를 확인해 주세요.');
+      if (mounted) _showMessage(networkErrorMessage);
     }
   }
 

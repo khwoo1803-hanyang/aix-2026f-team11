@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/trip_condition.dart';
+import 'offline_cache.dart';
 
 /// 사용자에게 그대로 보여줄 수 있는 조건 정리 오류.
 class ConditionException implements Exception {
@@ -13,15 +16,20 @@ class ConditionException implements Exception {
 }
 
 class ConditionService {
-  const ConditionService(this._client);
+  const ConditionService(this._client, this._cache);
 
   final SupabaseClient _client;
+  final OfflineCache _cache;
 
   Stream<List<TripCondition>> watchConditions(String roomId) {
-    return _client
-        .from('trip_conditions')
-        .stream(primaryKey: ['room_id', 'field'])
-        .eq('room_id', roomId)
+    return _cache
+        .watchRows(
+          'trip_conditions:$roomId',
+          () => _client
+              .from('trip_conditions')
+              .stream(primaryKey: ['room_id', 'field'])
+              .eq('room_id', roomId),
+        )
         .map((rows) => rows.map(TripCondition.fromJson).nonNulls.toList());
   }
 
@@ -29,10 +37,9 @@ class ConditionService {
   /// AI 호출이 실패하면 조건은 바뀌지 않고, 직접 고친 항목은 덮어쓰지 않는다.
   Future<ExtractResult> extractFromChat(String roomId) async {
     try {
-      final response = await _client.functions.invoke(
-        'extract-conditions',
-        body: {'room_id': roomId},
-      );
+      final response = await _client.functions
+          .invoke('extract-conditions', body: {'room_id': roomId})
+          .timeout(aiTimeout);
       final data = response.data as Map<String, dynamic>;
       final conditions = data['conditions'];
       return (
@@ -41,6 +48,15 @@ class ConditionService {
       );
     } on FunctionException catch (error) {
       throw _describe(error);
+    } on TimeoutException {
+      throw const ConditionException(
+        'AI 응답이 늦어지고 있어요. 정리가 끝나면 조건이 화면에 자동으로 바뀌어요.',
+      );
+    } catch (error) {
+      if (isNetworkError(error)) {
+        throw const ConditionException(networkErrorMessage);
+      }
+      rethrow;
     }
   }
 
@@ -61,11 +77,19 @@ class ConditionService {
       }, onConflict: 'room_id,field');
     } on PostgrestException {
       throw const ConditionException('저장하지 못했어요. 다시 시도해 주세요.');
+    } catch (error) {
+      if (isNetworkError(error)) {
+        throw const ConditionException(networkErrorMessage);
+      }
+      rethrow;
     }
   }
 
   /// 항목을 비운다. 비운 항목은 다음 AI 정리 때 다시 채워질 수 있다.
-  Future<void> clear({required String roomId, required ConditionField field}) async {
+  Future<void> clear({
+    required String roomId,
+    required ConditionField field,
+  }) async {
     try {
       await _client
           .from('trip_conditions')
@@ -74,6 +98,11 @@ class ConditionService {
           .eq('field', field.value);
     } on PostgrestException {
       throw const ConditionException('비우지 못했어요. 다시 시도해 주세요.');
+    } catch (error) {
+      if (isNetworkError(error)) {
+        throw const ConditionException(networkErrorMessage);
+      }
+      rethrow;
     }
   }
 }

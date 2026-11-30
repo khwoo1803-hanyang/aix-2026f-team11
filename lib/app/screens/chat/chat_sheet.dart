@@ -5,6 +5,7 @@ import '../../../models/chat_message.dart';
 import '../../../providers/chat_provider.dart';
 import '../../../providers/room_provider.dart';
 import '../../../services/chat_service.dart';
+import '../../../services/offline_cache.dart';
 
 /// 여행방 어느 화면에서든 오른쪽 아래 버튼으로 여는 채팅창.
 Future<void> showChatSheet(BuildContext context, String roomId) {
@@ -64,10 +65,14 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
           .read(chatServiceProvider)
           .send(roomId: widget.roomId, content: text);
       _input.clear();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
+        // 보내지 못한 메시지는 입력창에 그대로 남겨 다시 보낼 수 있게 한다.
+        final message = isNetworkError(error)
+            ? '메시지를 보내지 못했어요. $networkErrorMessage'
+            : '메시지를 보내지 못했습니다.';
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('메시지를 보내지 못했습니다.')));
+            .showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) setState(() => _sending = false);

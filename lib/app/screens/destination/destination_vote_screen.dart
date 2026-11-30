@@ -6,6 +6,7 @@ import '../../../providers/chat_provider.dart';
 import '../../../providers/destination_provider.dart';
 import '../../../providers/room_provider.dart';
 import '../../../services/destination_service.dart';
+import '../../../services/offline_cache.dart';
 import '../../travel_theme.dart';
 import '../chat/chat_sheet.dart';
 
@@ -23,7 +24,7 @@ class DestinationVoteScreen extends ConsumerWidget {
     } on DestinationException catch (error) {
       if (context.mounted) _showMessage(context, error.message);
     } catch (_) {
-      if (context.mounted) _showMessage(context, '네트워크 상태를 확인해 주세요.');
+      if (context.mounted) _showMessage(context, networkErrorMessage);
     }
   }
 

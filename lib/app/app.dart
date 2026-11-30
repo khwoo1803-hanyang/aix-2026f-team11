@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
+import 'offline_banner.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home/room_list_screen.dart';
 import 'travel_theme.dart';
@@ -16,6 +17,8 @@ class TravelPlannerApp extends StatelessWidget {
     return MaterialApp(
       title: '여행 계획',
       theme: travelTheme(),
+      builder: (context, child) =>
+          isSupabaseConfigured ? OfflineBanner(child: child!) : child!,
       home: isSupabaseConfigured
           ? const AuthGate()
           : const SetupRequiredScreen(),

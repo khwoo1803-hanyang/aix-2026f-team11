@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/destination.dart';
+import 'offline_cache.dart';
 
 const maxDestinationsPerMember = 2;
 
@@ -15,24 +16,33 @@ class DestinationException implements Exception {
 }
 
 class DestinationService {
-  const DestinationService(this._client);
+  const DestinationService(this._client, this._cache);
 
   final SupabaseClient _client;
+  final OfflineCache _cache;
 
   Stream<List<Destination>> watchDestinations(String roomId) {
-    return _client
-        .from('destinations')
-        .stream(primaryKey: ['id'])
-        .eq('room_id', roomId)
-        .order('created_at', ascending: true)
+    return _cache
+        .watchRows(
+          'destinations:$roomId',
+          () => _client
+              .from('destinations')
+              .stream(primaryKey: ['id'])
+              .eq('room_id', roomId)
+              .order('created_at', ascending: true),
+        )
         .map((rows) => rows.map(Destination.fromJson).toList());
   }
 
   Stream<List<DestinationVote>> watchVotes(String roomId) {
-    return _client
-        .from('destination_votes')
-        .stream(primaryKey: ['destination_id', 'user_id'])
-        .eq('room_id', roomId)
+    return _cache
+        .watchRows(
+          'destination_votes:$roomId',
+          () => _client
+              .from('destination_votes')
+              .stream(primaryKey: ['destination_id', 'user_id'])
+              .eq('room_id', roomId),
+        )
         .map((rows) => rows.map(DestinationVote.fromJson).toList());
   }
 
@@ -57,10 +67,10 @@ class DestinationService {
     required VoteChoice choice,
   }) async {
     try {
-      await _client.from('destination_votes').upsert(
-        {'destination_id': destinationId, 'choice': choice.value},
-        onConflict: 'destination_id,user_id',
-      );
+      await _client.from('destination_votes').upsert({
+        'destination_id': destinationId,
+        'choice': choice.value,
+      }, onConflict: 'destination_id,user_id');
     } on PostgrestException catch (error) {
       throw _describe(error);
     }
