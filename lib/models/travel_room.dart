@@ -28,6 +28,9 @@ class TravelRoom {
   final int? expectedMembers;
   final String? confirmedDestinationId;
   final DateTime createdAt;
+
+  /// "혼자 가요"로 만든 여행방. 채팅에서 AI 여행 도우미가 답한다.
+  bool get isSolo => expectedMembers == 1;
 }
 
 class RoomMember {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../models/chat_message.dart';
 import '../../../models/trip_condition.dart';
 import '../../../providers/chat_provider.dart';
 import '../../../providers/condition_provider.dart';
@@ -87,7 +88,8 @@ class _ConditionsScreenState extends ConsumerState<ConditionsScreen> {
     final nicknames = {for (final m in members) m.userId: m.nickname};
     final sources = {
       for (final m in messages)
-        m.id: '${nicknames[m.userId] ?? '알 수 없음'}: ${m.content}',
+        m.id:
+            '${m.isAssistant ? aiAssistantName : nicknames[m.userId] ?? '알 수 없음'}: ${m.content}',
     };
 
     return Scaffold(

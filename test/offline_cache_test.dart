@@ -23,7 +23,10 @@ void main() {
       isTrue,
     );
     expect(isNetworkError(TimeoutException('slow')), isTrue);
-    expect(isNetworkError(const PostgrestException(message: 'denied')), isFalse);
+    expect(
+      isNetworkError(const PostgrestException(message: 'denied')),
+      isFalse,
+    );
   });
 
   test('받은 행을 저장하고, 다음에 열면 저장한 행을 먼저 보낸다', () async {

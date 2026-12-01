@@ -44,6 +44,7 @@ const SYSTEM_PROMPT = `너는 친구들의 여행 계획 채팅에서 여행 조
 - 같은 항목에 의견이 여러 번 나오면 가장 최근에 합의된 내용을 쓴다.
 - value는 한국어로 짧게 쓴다 (60자 이내).
 - source_message_id에는 근거가 된 메시지의 id를 넣는다. 여러 개면 가장 결정적인 하나만 넣는다.
+- "AI 도우미"의 메시지는 질문이나 제안일 뿐이다. 사용자가 그 제안에 동의했을 때만 조건으로 쓰고, source_message_id에는 사용자의 메시지 id를 넣는다.
 - 직접 말하지 않았지만 대화로 미루어 짐작한 값이면 inferred를 true로 한다.
   예: "차 없어"만 있고 이동수단을 말하지 않았다면 transport "대중교통"은 inferred true.`;
 
@@ -174,7 +175,7 @@ Deno.serve(async (req) => {
 
   const { data: rows, error: messagesError } = await supabase
     .from("messages")
-    .select("id, content, profiles(nickname)")
+    .select("id, sender, content, profiles(nickname)")
     .eq("room_id", roomId)
     .order("created_at", { ascending: false })
     .limit(MAX_MESSAGES);
@@ -185,8 +186,10 @@ Deno.serve(async (req) => {
   const chat = rows
     .reverse()
     .map((row) => {
-      // deno-lint-ignore no-explicit-any
-      const nickname = (row.profiles as any)?.nickname ?? "알 수 없음";
+      const nickname = row.sender === "assistant"
+        ? "AI 도우미"
+        // deno-lint-ignore no-explicit-any
+        : (row.profiles as any)?.nickname ?? "알 수 없음";
       return `[id=${row.id}] ${nickname}: ${row.content}`;
     })
     .join("\n");

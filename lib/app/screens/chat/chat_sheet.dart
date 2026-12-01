@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -49,12 +51,16 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
   final _input = TextEditingController();
   final _requestedMembers = <String>{};
   bool _sending = false;
+  bool _waitingForAssistant = false;
 
   @override
   void dispose() {
     _input.dispose();
     super.dispose();
   }
+
+  bool get _isSolo =>
+      ref.read(roomProvider(widget.roomId)).value?.isSolo ?? false;
 
   Future<void> _send() async {
     final text = _input.text.trim();
@@ -65,6 +71,7 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
           .read(chatServiceProvider)
           .send(roomId: widget.roomId, content: text);
       _input.clear();
+      if (_isSolo) unawaited(_askAssistant());
     } catch (error) {
       if (mounted) {
         // 보내지 못한 메시지는 입력창에 그대로 남겨 다시 보낼 수 있게 한다.
@@ -76,6 +83,27 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
       }
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// 혼자 쓰는 여행방에서 방금 보낸 메시지에 AI 여행 도우미가 답하게 한다.
+  Future<void> _askAssistant() async {
+    setState(() => _waitingForAssistant = true);
+    try {
+      await ref.read(chatServiceProvider).askAssistant(widget.roomId);
+    } on AssistantException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('AI 답장을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _waitingForAssistant = false);
     }
   }
 
@@ -94,6 +122,7 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
     final members = ref.watch(roomMembersProvider(widget.roomId)).value ?? [];
     final nicknames = {for (final m in members) m.userId: m.nickname};
     final myId = ref.watch(currentUserIdProvider);
+    final solo = ref.watch(roomProvider(widget.roomId)).value?.isSolo ?? false;
 
     return Column(
       children: [
@@ -101,11 +130,11 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              const Icon(Icons.chat_bubble_outline),
+              Icon(solo ? Icons.auto_awesome : Icons.chat_bubble_outline),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '여행방 채팅',
+                  solo ? aiAssistantName : '여행방 채팅',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
@@ -118,26 +147,56 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
           ),
         ),
         const Divider(),
+        if (solo)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              '보낸 메시지는 답장을 만들기 위해 외부 AI(Anthropic Claude)로 전송돼요. '
+              '연락처나 계좌 같은 개인정보는 적지 마세요.',
+              key: Key('assistant-notice'),
+              style: TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+          ),
         Expanded(
           child: messages.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, _) => const Center(child: Text('메시지를 불러오지 못했습니다.')),
             data: (list) {
-              if (list.isEmpty) {
-                return const Center(child: Text('첫 메시지를 보내 보세요.'));
+              if (list.isEmpty && !_waitingForAssistant) {
+                return Center(
+                  child: Text(
+                    solo
+                        ? '언제, 어디로, 어떤 여행을 하고 싶은지 편하게 말해 보세요.'
+                        : '첫 메시지를 보내 보세요.',
+                    textAlign: TextAlign.center,
+                  ),
+                );
               }
+              final typing = _waitingForAssistant ? 1 : 0;
               return ListView.builder(
                 reverse: true,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: list.length,
+                itemCount: list.length + typing,
                 itemBuilder: (context, index) {
-                  final message = list[list.length - 1 - index];
-                  final nickname = nicknames[message.userId];
-                  if (nickname == null) _refreshMembersFor(message.userId);
+                  if (index < typing) return const _AssistantTyping();
+                  final message = list[list.length - 1 - (index - typing)];
+                  if (message.isAssistant) {
+                    return _MessageBubble(
+                      message: message,
+                      nickname: aiAssistantName,
+                      isMine: false,
+                      isAssistant: true,
+                    );
+                  }
+                  final userId = message.userId;
+                  final nickname = nicknames[userId];
+                  if (nickname == null && userId != null) {
+                    _refreshMembersFor(userId);
+                  }
                   return _MessageBubble(
                     message: message,
                     nickname: nickname ?? '알 수 없음',
-                    isMine: message.userId == myId,
+                    isMine: userId == myId,
                   );
                 },
               );
@@ -185,16 +244,43 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
   }
 }
 
+class _AssistantTyping extends StatelessWidget {
+  const _AssistantTyping();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox.square(
+              dimension: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 8),
+            Text('AI가 답장을 쓰는 중…'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _MessageBubble extends StatelessWidget {
   const _MessageBubble({
     required this.message,
     required this.nickname,
     required this.isMine,
+    this.isAssistant = false,
   });
 
   final ChatMessage message;
   final String nickname;
   final bool isMine;
+  final bool isAssistant;
 
   @override
   Widget build(BuildContext context) {
@@ -218,6 +304,8 @@ class _MessageBubble extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isMine
                       ? colors.primary
+                      : isAssistant
+                      ? colors.secondaryContainer
                       : colors.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -229,7 +317,11 @@ class _MessageBubble extends StatelessWidget {
                   child: Text(
                     message.content,
                     style: TextStyle(
-                      color: isMine ? colors.onPrimary : colors.onSurface,
+                      color: isMine
+                          ? colors.onPrimary
+                          : isAssistant
+                          ? colors.onSecondaryContainer
+                          : colors.onSurface,
                     ),
                   ),
                 ),
