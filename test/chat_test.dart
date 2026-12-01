@@ -200,4 +200,19 @@ void main() {
       contains('혼자'),
     );
   });
+
+  testWidgets('Enter로 보낸 뒤에도 입력칸에 커서가 남아 바로 다음 메시지를 칠 수 있다', (tester) async {
+    final chat = _FakeChatService();
+    await tester.pumpWidget(_sheet(chat));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('chat-input')));
+    await tester.enterText(find.byKey(const Key('chat-input')), '강릉 어때?');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+
+    expect(chat.sent, ['강릉 어때?']);
+    final input = tester.widget<TextField>(find.byKey(const Key('chat-input')));
+    expect(input.focusNode?.hasFocus, isTrue);
+  });
 }
