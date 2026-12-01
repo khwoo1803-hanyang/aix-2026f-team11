@@ -98,6 +98,20 @@ class RoomScreen extends ConsumerWidget {
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
+                    if (room.value?.isSolo ?? false) ...[
+                      ListTile(
+                        key: const Key('open-assistant'),
+                        leading: const Icon(
+                          Icons.auto_awesome,
+                          color: travelBlue,
+                        ),
+                        title: const Text('AI 여행 도우미와 채팅'),
+                        subtitle: const Text('대화하면서 여행 조건을 정해요'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => showChatSheet(context, roomId),
+                      ),
+                      const Divider(height: 1),
+                    ],
                     ListTile(
                       leading: const Icon(Icons.tune, color: travelBlue),
                       title: const Text('여행 조건'),
