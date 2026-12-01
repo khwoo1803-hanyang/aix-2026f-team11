@@ -5,6 +5,10 @@
         android:label="여행 계획"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- 일정표 지도 키. build.gradle.kts가 env.json의 GOOGLE_MAPS_KEY로 채운다. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${googleMapsKey}"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"
