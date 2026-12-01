@@ -570,6 +570,9 @@ class _AddPlaceDialogState extends State<_AddPlaceDialog> {
           result.recommendationReason != null) {
         _category = result.category;
       }
+      // AI가 추천한 이유를 메모에 남겨, 후보함에서도 왜 고른 장소인지 볼 수 있게 한다.
+      final reason = result.recommendationReason;
+      if (reason != null && _memo.text.trim().isEmpty) _memo.text = reason;
     });
   }
 

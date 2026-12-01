@@ -13,6 +13,7 @@ import 'package:travel_planner/services/itinerary_service.dart';
 class _FakeItineraryService implements ItineraryService {
   final calls = <String>[];
   List<String>? reordered;
+  String? lastMemo;
   ItineraryException? reorderError;
 
   @override
@@ -26,6 +27,7 @@ class _FakeItineraryService implements ItineraryService {
     double? lat,
     double? lng,
   }) async {
+    lastMemo = memo;
     calls.add(
       googlePlaceId == null
           ? 'addPlace $name ${category.value}'
@@ -388,6 +390,7 @@ void main() {
       'recommend r 실내 체험',
       'addPlace 제주 해녀박물관 sight g3 33.52,126.86 ',
     ]);
+    expect(service.lastMemo, '실내에서 제주 문화를 알아볼 수 있어요.');
   });
 
   testWidgets('검색으로 고른 뒤 이름을 고치면 위치 연결을 끊는다', (tester) async {
