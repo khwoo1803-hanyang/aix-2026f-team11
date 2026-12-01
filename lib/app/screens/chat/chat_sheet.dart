@@ -49,6 +49,7 @@ class ChatSheet extends ConsumerStatefulWidget {
 
 class _ChatSheetState extends ConsumerState<ChatSheet> {
   final _input = TextEditingController();
+  final _inputFocus = FocusNode();
   final _requestedMembers = <String>{};
   bool _sending = false;
   bool _waitingForAssistant = false;
@@ -56,6 +57,7 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
   @override
   void dispose() {
     _input.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -71,6 +73,8 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
           .read(chatServiceProvider)
           .send(roomId: widget.roomId, content: text);
       _input.clear();
+      // Enter로 보내면 입력칸에서 커서가 빠져 다음 메시지를 바로 칠 수 없었다.
+      _inputFocus.requestFocus();
       if (_isSolo) unawaited(_askAssistant());
     } catch (error) {
       if (mounted) {
@@ -218,6 +222,7 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
                   child: TextField(
                     key: const Key('chat-input'),
                     controller: _input,
+                    focusNode: _inputFocus,
                     maxLength: maxMessageLength,
                     minLines: 1,
                     maxLines: 4,
