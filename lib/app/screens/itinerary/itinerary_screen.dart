@@ -57,6 +57,10 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
       builder: (_) => _AddPlaceDialog(
         onSearch: (query) =>
             _service.searchPlaces(roomId: widget.roomId, query: query),
+        onRecommend: (preference) => _service.recommendPlaces(
+          roomId: widget.roomId,
+          preference: preference,
+        ),
       ),
     );
     if (input == null) return;
@@ -503,9 +507,10 @@ typedef _PlaceInput = ({
 });
 
 class _AddPlaceDialog extends StatefulWidget {
-  const _AddPlaceDialog({required this.onSearch});
+  const _AddPlaceDialog({required this.onSearch, required this.onRecommend});
 
   final Future<List<PlaceSearchResult>> Function(String query) onSearch;
+  final Future<List<PlaceSearchResult>> Function(String preference) onRecommend;
 
   @override
   State<_AddPlaceDialog> createState() => _AddPlaceDialogState();
@@ -525,19 +530,26 @@ class _AddPlaceDialogState extends State<_AddPlaceDialog> {
   /// 검색 결과에서 고른 장소. 이름이나 주소를 고치면 연결을 끊는다.
   PlaceSearchResult? _picked;
 
-  Future<void> _search() async {
+  Future<void> _search({bool recommend = false}) async {
     final query = _query.text.trim();
-    if (query.length < 2 || _searching) return;
+    if ((!recommend && query.length < 2) || _searching) return;
     setState(() {
       _searching = true;
       _searchError = null;
+      _results = null;
     });
     try {
-      final results = await widget.onSearch(query);
+      final results = await (recommend
+          ? widget.onRecommend(query)
+          : widget.onSearch(query));
       if (!mounted) return;
       setState(() {
         _results = results;
-        if (results.isEmpty) _searchError = '검색 결과가 없어요. 직접 입력해도 돼요.';
+        if (results.isEmpty) {
+          _searchError = recommend
+              ? '추천할 장소가 없어요. 다른 키워드로 다시 시도해 주세요.'
+              : '검색 결과가 없어요. 직접 입력해도 돼요.';
+        }
       });
     } on ItineraryException catch (error) {
       if (mounted) setState(() => _searchError = error.message);
@@ -554,7 +566,13 @@ class _AddPlaceDialogState extends State<_AddPlaceDialog> {
       _results = null;
       _name.text = result.name;
       _address.text = result.address ?? '';
-      if (result.category != PlaceCategory.etc) _category = result.category;
+      if (result.category != PlaceCategory.etc ||
+          result.recommendationReason != null) {
+        _category = result.category;
+      }
+      // AI가 추천한 이유를 메모에 남겨, 후보함에서도 왜 고른 장소인지 볼 수 있게 한다.
+      final reason = result.recommendationReason;
+      if (reason != null && _memo.text.trim().isEmpty) _memo.text = reason;
     });
   }
 
@@ -609,6 +627,11 @@ class _AddPlaceDialogState extends State<_AddPlaceDialog> {
                       ),
               ),
             ),
+            OutlinedButton.icon(
+              onPressed: _searching ? null : () => _search(recommend: true),
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text('AI 장소 추천'),
+            ),
             if (_searchError != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -626,9 +649,16 @@ class _AddPlaceDialogState extends State<_AddPlaceDialog> {
                       dense: true,
                       leading: Icon(result.category.icon),
                       title: Text(result.name),
-                      subtitle: result.address == null
-                          ? null
-                          : Text(result.address!),
+                      subtitle: result.recommendationReason == null
+                          ? (result.address == null
+                                ? null
+                                : Text(result.address!))
+                          : Text(
+                              [
+                                ?result.address,
+                                result.recommendationReason!,
+                              ].join('\n'),
+                            ),
                       onTap: () => _pick(result),
                     ),
                 ],

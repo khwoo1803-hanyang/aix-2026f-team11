@@ -98,11 +98,30 @@ class ItineraryService {
   Future<List<PlaceSearchResult>> searchPlaces({
     required String roomId,
     required String query,
+  }) => _findPlaces(roomId: roomId, query: query, recommend: false);
+
+  Future<List<PlaceSearchResult>> recommendPlaces({
+    required String roomId,
+    required String preference,
+  }) => _findPlaces(roomId: roomId, query: preference, recommend: true);
+
+  Future<List<PlaceSearchResult>> _findPlaces({
+    required String roomId,
+    required String query,
+    required bool recommend,
   }) async {
     try {
       final response = await _client.functions
-          .invoke('search-places', body: {'room_id': roomId, 'query': query})
-          .timeout(const Duration(seconds: 20));
+          .invoke(
+            'search-places',
+            body: {
+              'room_id': roomId,
+              if (!recommend) 'query': query,
+              if (recommend) 'preference': query,
+              if (recommend) 'mode': 'recommend',
+            },
+          )
+          .timeout(recommend ? aiTimeout : const Duration(seconds: 20));
       final data = response.data as Map<String, dynamic>;
       return (data['results'] as List? ?? const [])
           .cast<Map<String, dynamic>>()
@@ -235,6 +254,12 @@ ItineraryException describeItineraryError(String? code, String message) {
 ItineraryException describePlaceSearchError(Object? details) {
   final code = details is Map ? details['error'] : null;
   return ItineraryException(switch (code) {
+    'invalid_body' => '장소 추천 기능에 필요한 서버 업데이트가 적용되지 않았어요.',
+    'no_destination' => '여행지를 먼저 확정해 주세요.',
+    'recommendation_limit' => '오늘은 이 여행방에서 AI 장소 추천을 더 받을 수 없어요.',
+    'cooldown' => '30초 뒤에 장소를 다시 추천받을 수 있어요.',
+    'ai_unavailable' => 'AI 장소 추천이 아직 준비되지 않았어요.',
+    'ai_failed' => 'AI 장소 추천에 실패했어요. 잠시 후 다시 시도해 주세요.',
     'query_too_short' => '검색어를 두 글자 이상 입력해 주세요.',
     'daily_limit' => '오늘은 이 여행방에서 검색을 더 할 수 없어요. 직접 입력해 주세요.',
     'not_room_member' => '이 여행방의 멤버만 검색할 수 있어요.',
