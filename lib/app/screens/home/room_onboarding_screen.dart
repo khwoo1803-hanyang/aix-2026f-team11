@@ -231,7 +231,7 @@ class _RoomOnboardingState extends ConsumerState<RoomOnboardingScreen> {
     _companionCard(
       forFriends: false,
       title: '혼자 가요',
-      description: '바로 여행방으로 이동해요.',
+      description: 'AI 여행 도우미와 채팅하며 계획해요.',
       icon: Icons.person_outline,
     ),
     const SizedBox(height: 10),
