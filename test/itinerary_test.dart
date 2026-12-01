@@ -57,6 +57,24 @@ class _FakeItineraryService implements ItineraryService {
   }
 
   @override
+  Future<List<PlaceSearchResult>> recommendPlaces({
+    required String roomId,
+    required String preference,
+  }) async {
+    calls.add('recommend $roomId $preference');
+    return const [
+      PlaceSearchResult(
+        googlePlaceId: 'g3',
+        name: '제주 해녀박물관',
+        category: PlaceCategory.sight,
+        lat: 33.52,
+        lng: 126.86,
+        recommendationReason: '실내에서 제주 문화를 알아볼 수 있어요.',
+      ),
+    ];
+  }
+
+  @override
   Future<void> setLike({required String placeId, required bool liked}) async {
     calls.add('like $placeId $liked');
   }
@@ -345,6 +363,31 @@ void main() {
       service.calls.last,
       'addPlace 성산일출봉 sight g1 33.4581,126.9425 제주특별자치도 서귀포시 성산읍 성산리 1',
     );
+  });
+
+  testWidgets('AI 추천 이유를 확인하고 추천 장소를 후보함에 올린다', (tester) async {
+    final service = _FakeItineraryService();
+    await tester.pumpWidget(_screen(service));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('장소 후보함'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('장소 올리기'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('place-search')), '실내 체험');
+    await tester.tap(find.text('AI 장소 추천'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('실내에서 제주 문화를 알아볼 수 있어요.'), findsOneWidget);
+    await tester.tap(find.text('제주 해녀박물관'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('올리기'));
+    await tester.pumpAndSettle();
+
+    expect(service.calls, [
+      'recommend r 실내 체험',
+      'addPlace 제주 해녀박물관 sight g3 33.52,126.86 ',
+    ]);
   });
 
   testWidgets('검색으로 고른 뒤 이름을 고치면 위치 연결을 끊는다', (tester) async {

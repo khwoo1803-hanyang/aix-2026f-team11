@@ -77,6 +77,7 @@ class PlaceSearchResult {
     this.address,
     this.lat,
     this.lng,
+    this.recommendationReason,
   });
 
   factory PlaceSearchResult.fromJson(Map<String, dynamic> json) {
@@ -87,10 +88,12 @@ class PlaceSearchResult {
       address: json['address'] as String?,
       lat: (json['lat'] as num?)?.toDouble(),
       lng: (json['lng'] as num?)?.toDouble(),
+      recommendationReason: json['recommendation_reason'] as String?,
     );
   }
 
   final String googlePlaceId;
+  final String? recommendationReason;
   final String name;
   final PlaceCategory category;
   final String? address;
