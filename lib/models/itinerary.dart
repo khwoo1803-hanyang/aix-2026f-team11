@@ -207,3 +207,22 @@ Map<String, List<ItineraryItem>> groupItemsByDay(List<ItineraryItem> items) {
   }
   return result;
 }
+
+/// 지도에 찍을 일정 한 곳. [order]는 그날 몇 번째로 가는 곳인지(1부터).
+typedef RouteStop = ({int order, Place place});
+
+/// 그날 일정 중 좌표가 있는 장소만 방문 순서대로 고른다.
+/// 순서 번호는 좌표가 없는 장소도 세어서 목록 번호와 맞춘다.
+List<RouteStop> routeStops(
+  List<ItineraryItem> dayItems,
+  Map<String, Place> placesById,
+) {
+  final stops = <RouteStop>[];
+  for (var i = 0; i < dayItems.length; i++) {
+    final place = placesById[dayItems[i].placeId];
+    if (place != null && place.hasLocation) {
+      stops.add((order: i + 1, place: place));
+    }
+  }
+  return stops;
+}

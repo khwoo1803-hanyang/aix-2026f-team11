@@ -380,6 +380,35 @@ void main() {
     );
   });
 
+  test('지도에는 좌표가 있는 장소만 방문 순서 번호와 함께 찍는다', () {
+    Place place(String id, {double? lat}) => Place(
+      id: id,
+      roomId: 'r',
+      addedBy: 'me',
+      name: id,
+      createdAt: DateTime(2026),
+      lat: lat,
+      lng: lat == null ? null : 126.9,
+    );
+    final places = {
+      'a': place('a', lat: 33.1),
+      'b': place('b'),
+      'c': place('c', lat: 33.3),
+    };
+    ItineraryItem item(String placeId, int position) => ItineraryItem(
+      id: 'i$placeId',
+      dayId: 'd',
+      placeId: placeId,
+      position: position,
+    );
+    final stops = routeStops([
+      item('a', 0),
+      item('b', 1),
+      item('c', 2),
+    ], places);
+    expect(stops.map((s) => '${s.order}${s.place.id}'), ['1a', '3c']);
+  });
+
   test('Place는 좌표를 읽는다', () {
     final place = Place.fromJson({
       'id': 'p',

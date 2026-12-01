@@ -8,6 +8,7 @@ import '../../../providers/room_provider.dart';
 import '../../../services/offline_cache.dart';
 import '../../../services/itinerary_service.dart';
 import '../chat/chat_sheet.dart';
+import 'day_map.dart';
 
 /// 장소 후보함과 공동 일정표 (활동지 #10).
 /// 멤버가 장소를 올리고 좋아요를 누른 뒤, 일차별 일정에 넣고 순서를 바꾼다. 모두 실시간으로 공유된다.
@@ -290,6 +291,7 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
     final dayItems = selected == null
         ? const <ItineraryItem>[]
         : _ordered(selected.id, itemsByDay[selected.id] ?? const []);
+    final stops = routeStops(dayItems, placesById);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -339,6 +341,11 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
               ],
             ),
           ),
+          if (stops.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: DayMap(stops: stops),
+            ),
           Expanded(
             child: dayItems.isEmpty
                 ? const Center(child: Text('아직 넣은 장소가 없어요.'))
@@ -356,7 +363,11 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
                       return Card(
                         key: ValueKey(item.id),
                         child: ListTile(
-                          leading: Icon(place?.category.icon ?? Icons.place),
+                          // 지도 핀의 번호와 맞춘 방문 순서
+                          leading: CircleAvatar(
+                            radius: 14,
+                            child: Text('${index + 1}'),
+                          ),
                           title: Text(place?.name ?? '지워진 장소'),
                           subtitle: Text(
                             item.memo == null ? time : '$time · ${item.memo}',

@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -27,6 +29,18 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // 일정표 지도 키: `--dart-define-from-file=env.json`의 GOOGLE_MAPS_KEY를 AndroidManifest에 넣는다.
+        // 키를 저장소에 올리지 않기 위해서다. 없으면 빈 값이고 앱은 지도를 숨긴다.
+        val dartDefines = (project.findProperty("dart-defines") as String?)
+            ?.split(",")
+            ?.mapNotNull { encoded ->
+                val pair = String(Base64.getDecoder().decode(encoded)).split("=", limit = 2)
+                if (pair.size == 2) pair[0] to pair[1] else null
+            }
+            ?.toMap()
+            .orEmpty()
+        manifestPlaceholders["googleMapsKey"] = dartDefines["GOOGLE_MAPS_KEY"] ?: ""
     }
 
     buildTypes {
