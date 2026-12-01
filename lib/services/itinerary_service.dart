@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -75,6 +77,9 @@ class ItineraryService {
     required PlaceCategory category,
     String? address,
     String? memo,
+    String? googlePlaceId,
+    double? lat,
+    double? lng,
   }) {
     return _run(
       () => _client.from('places').insert({
@@ -83,8 +88,36 @@ class ItineraryService {
         'category': category.value,
         if (address != null && address.isNotEmpty) 'address': address,
         if (memo != null && memo.isNotEmpty) 'memo': memo,
+        'google_place_id': ?googlePlaceId,
+        if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
       }),
     );
+  }
+
+  /// Google 장소 검색 (Edge Function `search-places`). 확정된 여행지 근처를 먼저 찾는다.
+  Future<List<PlaceSearchResult>> searchPlaces({
+    required String roomId,
+    required String query,
+  }) async {
+    try {
+      final response = await _client.functions
+          .invoke('search-places', body: {'room_id': roomId, 'query': query})
+          .timeout(const Duration(seconds: 20));
+      final data = response.data as Map<String, dynamic>;
+      return (data['results'] as List? ?? const [])
+          .cast<Map<String, dynamic>>()
+          .map(PlaceSearchResult.fromJson)
+          .toList();
+    } on FunctionException catch (error) {
+      throw describePlaceSearchError(error.details);
+    } on TimeoutException {
+      throw const ItineraryException('검색이 오래 걸리고 있어요. 다시 시도해 주세요.');
+    } catch (error) {
+      if (isNetworkError(error)) {
+        throw const ItineraryException(networkErrorMessage);
+      }
+      rethrow;
+    }
   }
 
   /// 장소를 지우면 그 장소가 들어간 일정도 함께 지워진다.
@@ -197,4 +230,16 @@ ItineraryException describeItineraryError(String? code, String message) {
     return const ItineraryException('이미 있는 항목이에요.');
   }
   return const ItineraryException('요청을 처리하지 못했어요. 다시 시도해 주세요.');
+}
+
+ItineraryException describePlaceSearchError(Object? details) {
+  final code = details is Map ? details['error'] : null;
+  return ItineraryException(switch (code) {
+    'query_too_short' => '검색어를 두 글자 이상 입력해 주세요.',
+    'daily_limit' => '오늘은 이 여행방에서 검색을 더 할 수 없어요. 직접 입력해 주세요.',
+    'not_room_member' => '이 여행방의 멤버만 검색할 수 있어요.',
+    'not_signed_in' => '다시 로그인해 주세요.',
+    'search_unavailable' => '장소 검색이 아직 준비되지 않았어요. 직접 입력해 주세요.',
+    _ => '장소를 찾지 못했어요. 잠시 뒤 다시 시도하거나 직접 입력해 주세요.',
+  });
 }

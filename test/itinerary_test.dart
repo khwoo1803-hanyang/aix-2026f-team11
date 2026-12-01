@@ -22,8 +22,38 @@ class _FakeItineraryService implements ItineraryService {
     required PlaceCategory category,
     String? address,
     String? memo,
+    String? googlePlaceId,
+    double? lat,
+    double? lng,
   }) async {
-    calls.add('addPlace $name ${category.value}');
+    calls.add(
+      googlePlaceId == null
+          ? 'addPlace $name ${category.value}'
+          : 'addPlace $name ${category.value} $googlePlaceId $lat,$lng $address',
+    );
+  }
+
+  @override
+  Future<List<PlaceSearchResult>> searchPlaces({
+    required String roomId,
+    required String query,
+  }) async {
+    calls.add('search $query');
+    return const [
+      PlaceSearchResult(
+        googlePlaceId: 'g1',
+        name: '성산일출봉',
+        category: PlaceCategory.sight,
+        address: '제주특별자치도 서귀포시 성산읍 성산리 1',
+        lat: 33.4581,
+        lng: 126.9425,
+      ),
+      PlaceSearchResult(
+        googlePlaceId: 'g2',
+        name: '성산 카페',
+        category: PlaceCategory.cafe,
+      ),
+    ];
   }
 
   @override
@@ -289,6 +319,80 @@ void main() {
     await tester.tap(find.text('2일차').last);
     await tester.pumpAndSettle();
     expect(service.calls.last, 'addItem d2 p1');
+  });
+
+  testWidgets('Google 검색 결과를 골라 좌표와 함께 올린다', (tester) async {
+    final service = _FakeItineraryService();
+    await tester.pumpWidget(_screen(service));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('장소 후보함'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('장소 올리기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('place-search')), '성산일출봉');
+    await tester.tap(find.byTooltip('검색'));
+    await tester.pumpAndSettle();
+    expect(service.calls, ['search 성산일출봉']);
+    expect(find.text('제주특별자치도 서귀포시 성산읍 성산리 1'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('search-g1')));
+    await tester.pumpAndSettle();
+    expect(find.text('검색한 장소 (지도 위치 포함)'), findsOneWidget);
+    await tester.tap(find.text('올리기'));
+    await tester.pumpAndSettle();
+    expect(
+      service.calls.last,
+      'addPlace 성산일출봉 sight g1 33.4581,126.9425 제주특별자치도 서귀포시 성산읍 성산리 1',
+    );
+  });
+
+  testWidgets('검색으로 고른 뒤 이름을 고치면 위치 연결을 끊는다', (tester) async {
+    final service = _FakeItineraryService();
+    await tester.pumpWidget(_screen(service));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('장소 후보함'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('장소 올리기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('place-search')), '성산');
+    await tester.tap(find.byTooltip('검색'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('search-g2')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('place-name')), '다른 카페');
+    await tester.pumpAndSettle();
+    expect(find.text('검색한 장소 (지도 위치 포함)'), findsNothing);
+    await tester.tap(find.text('올리기'));
+    await tester.pumpAndSettle();
+    expect(service.calls.last, 'addPlace 다른 카페 cafe');
+  });
+
+  test('검색 오류 코드를 안내 문구로 바꾼다', () {
+    expect(
+      describePlaceSearchError({'error': 'search_unavailable'}).message,
+      contains('직접 입력'),
+    );
+    expect(
+      describePlaceSearchError({'error': 'query_too_short'}).message,
+      contains('두 글자'),
+    );
+  });
+
+  test('Place는 좌표를 읽는다', () {
+    final place = Place.fromJson({
+      'id': 'p',
+      'room_id': 'r',
+      'added_by': 'me',
+      'name': '성산일출봉',
+      'google_place_id': 'g1',
+      'lat': 33.4581,
+      'lng': 127,
+      'created_at': '2026-12-01T00:00:00Z',
+    });
+    expect(place.hasLocation, isTrue);
+    expect(place.lng, 127.0);
   });
 
   testWidgets('내가 올린 장소만 삭제 메뉴가 보인다', (tester) async {

@@ -32,6 +32,9 @@ class Place {
     this.category = PlaceCategory.etc,
     this.address,
     this.memo,
+    this.googlePlaceId,
+    this.lat,
+    this.lng,
   });
 
   factory Place.fromJson(Map<String, dynamic> json) {
@@ -43,6 +46,9 @@ class Place {
       category: PlaceCategory.fromValue(json['category'] as String?),
       address: json['address'] as String?,
       memo: json['memo'] as String?,
+      googlePlaceId: json['google_place_id'] as String?,
+      lat: (json['lat'] as num?)?.toDouble(),
+      lng: (json['lng'] as num?)?.toDouble(),
       createdAt: DateTime.parse(json['created_at'] as String),
     );
   }
@@ -54,7 +60,42 @@ class Place {
   final PlaceCategory category;
   final String? address;
   final String? memo;
+  final String? googlePlaceId;
+  final double? lat;
+  final double? lng;
   final DateTime createdAt;
+
+  bool get hasLocation => lat != null && lng != null;
+}
+
+/// Google 장소 검색 결과 하나 (아직 후보함에 올리지 않은 것).
+class PlaceSearchResult {
+  const PlaceSearchResult({
+    required this.googlePlaceId,
+    required this.name,
+    this.category = PlaceCategory.etc,
+    this.address,
+    this.lat,
+    this.lng,
+  });
+
+  factory PlaceSearchResult.fromJson(Map<String, dynamic> json) {
+    return PlaceSearchResult(
+      googlePlaceId: json['google_place_id'] as String,
+      name: json['name'] as String,
+      category: PlaceCategory.fromValue(json['category'] as String?),
+      address: json['address'] as String?,
+      lat: (json['lat'] as num?)?.toDouble(),
+      lng: (json['lng'] as num?)?.toDouble(),
+    );
+  }
+
+  final String googlePlaceId;
+  final String name;
+  final PlaceCategory category;
+  final String? address;
+  final double? lat;
+  final double? lng;
 }
 
 class PlaceVote {
