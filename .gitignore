@@ -49,3 +49,4 @@ app.*.map.json
 
 # Local app configuration
 env.json
+env.android.json
