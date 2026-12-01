@@ -623,7 +623,12 @@ iOS 빌드는 macOS와 Xcode가 필요하다. secret 키와 AI API 키는 앱에
 
 ## 보류한 작업
 
-### Google 장소 검색과 지도 (활동지 #9) — 보류
+### Google 장소 검색과 지도 (활동지 #9) — 진행 중 (2026-12-01)
+
+- 장소 검색은 PR로 올렸다: Edge Function `search-places`, migration `20261201000000_place_search_limit.sql`, 장소 올리기 대화상자의 "Google에서 장소 검색". 검색 결과를 고르면 이름·주소·분류·`google_place_id`·좌표가 채워진다. 확정된 여행지가 있으면 검색어 앞에 붙인다("성산일출봉" → "제주 성산일출봉"). 여행방당 하루 200번까지 검색한다.
+- 키가 없으면 "장소 검색이 아직 준비되지 않았어요. 직접 입력해 주세요."가 나오고 직접 입력은 그대로 된다.
+- 적용 순서: migration 실행 → Edge Functions에 이름 `search-places`로 함수를 만들어 붙여 넣기 → Secrets에 `GOOGLE_MAPS_API_KEY` 등록.
+- 남은 것: 일정표 지도 표시(`google_maps_flutter`, 지도 표시 키는 앱 설정에 따로).
 
 공동 일정표(#10)는 장소를 직접 입력하는 방식으로 먼저 만들었다. `places`에 `google_place_id`, `lat`, `lng` 칸을 미리 만들어 두었으니 검색을 붙이면 채운다.
 

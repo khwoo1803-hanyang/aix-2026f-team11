@@ -34,13 +34,16 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          # 선택: 일정표 지도 키 (웹 주소로 제한한 키). 없으면 지도 없이 배포된다.
+          GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
             echo "저장소 Secrets에 SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY를 등록해 주세요." >&2
             exit 1
           fi
           jq -n --arg url "$SUPABASE_URL" --arg key "$SUPABASE_PUBLISHABLE_KEY" \
-            '{SUPABASE_URL: $url, SUPABASE_PUBLISHABLE_KEY: $key}' > env.json
+            --arg maps "$GOOGLE_MAPS_KEY" \
+            '{SUPABASE_URL: $url, SUPABASE_PUBLISHABLE_KEY: $key, GOOGLE_MAPS_KEY: $maps}' > env.json
 
       - run: flutter pub get
       - run: flutter test

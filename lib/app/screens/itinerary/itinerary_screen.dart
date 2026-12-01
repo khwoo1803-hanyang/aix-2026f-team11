@@ -8,6 +8,7 @@ import '../../../providers/room_provider.dart';
 import '../../../services/offline_cache.dart';
 import '../../../services/itinerary_service.dart';
 import '../chat/chat_sheet.dart';
+import 'day_map.dart';
 
 /// 장소 후보함과 공동 일정표 (활동지 #10).
 /// 멤버가 장소를 올리고 좋아요를 누른 뒤, 일차별 일정에 넣고 순서를 바꾼다. 모두 실시간으로 공유된다.
@@ -53,7 +54,10 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
   Future<void> _addPlace() async {
     final input = await showDialog<_PlaceInput>(
       context: context,
-      builder: (_) => const _AddPlaceDialog(),
+      builder: (_) => _AddPlaceDialog(
+        onSearch: (query) =>
+            _service.searchPlaces(roomId: widget.roomId, query: query),
+      ),
     );
     if (input == null) return;
     await _run(
@@ -63,6 +67,9 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
         category: input.category,
         address: input.address,
         memo: input.memo,
+        googlePlaceId: input.picked?.googlePlaceId,
+        lat: input.picked?.lat,
+        lng: input.picked?.lng,
       ),
     );
   }
@@ -284,6 +291,7 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
     final dayItems = selected == null
         ? const <ItineraryItem>[]
         : _ordered(selected.id, itemsByDay[selected.id] ?? const []);
+    final stops = routeStops(dayItems, placesById);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -333,6 +341,11 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
               ],
             ),
           ),
+          if (stops.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: DayMap(stops: stops),
+            ),
           Expanded(
             child: dayItems.isEmpty
                 ? const Center(child: Text('아직 넣은 장소가 없어요.'))
@@ -350,7 +363,11 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
                       return Card(
                         key: ValueKey(item.id),
                         child: ListTile(
-                          leading: Icon(place?.category.icon ?? Icons.place),
+                          // 지도 핀의 번호와 맞춘 방문 순서
+                          leading: CircleAvatar(
+                            radius: 14,
+                            child: Text('${index + 1}'),
+                          ),
                           title: Text(place?.name ?? '지워진 장소'),
                           subtitle: Text(
                             item.memo == null ? time : '$time · ${item.memo}',
@@ -482,23 +499,77 @@ typedef _PlaceInput = ({
   PlaceCategory category,
   String address,
   String memo,
+  PlaceSearchResult? picked,
 });
 
 class _AddPlaceDialog extends StatefulWidget {
-  const _AddPlaceDialog();
+  const _AddPlaceDialog({required this.onSearch});
+
+  final Future<List<PlaceSearchResult>> Function(String query) onSearch;
 
   @override
   State<_AddPlaceDialog> createState() => _AddPlaceDialogState();
 }
 
 class _AddPlaceDialogState extends State<_AddPlaceDialog> {
+  final _query = TextEditingController();
   final _name = TextEditingController();
   final _address = TextEditingController();
   final _memo = TextEditingController();
   var _category = PlaceCategory.sight;
 
+  var _searching = false;
+  String? _searchError;
+  List<PlaceSearchResult>? _results;
+
+  /// 검색 결과에서 고른 장소. 이름이나 주소를 고치면 연결을 끊는다.
+  PlaceSearchResult? _picked;
+
+  Future<void> _search() async {
+    final query = _query.text.trim();
+    if (query.length < 2 || _searching) return;
+    setState(() {
+      _searching = true;
+      _searchError = null;
+    });
+    try {
+      final results = await widget.onSearch(query);
+      if (!mounted) return;
+      setState(() {
+        _results = results;
+        if (results.isEmpty) _searchError = '검색 결과가 없어요. 직접 입력해도 돼요.';
+      });
+    } on ItineraryException catch (error) {
+      if (mounted) setState(() => _searchError = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _searchError = networkErrorMessage);
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  void _pick(PlaceSearchResult result) {
+    setState(() {
+      _picked = result;
+      _results = null;
+      _name.text = result.name;
+      _address.text = result.address ?? '';
+      if (result.category != PlaceCategory.etc) _category = result.category;
+    });
+  }
+
+  void _unlinkIfEdited() {
+    final picked = _picked;
+    if (picked == null) return;
+    if (_name.text.trim() != picked.name ||
+        _address.text.trim() != (picked.address ?? '')) {
+      setState(() => _picked = null);
+    }
+  }
+
   @override
   void dispose() {
+    _query.dispose();
     _name.dispose();
     _address.dispose();
     _memo.dispose();
@@ -515,9 +586,67 @@ class _AddPlaceDialogState extends State<_AddPlaceDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextField(
+              key: const Key('place-search'),
+              controller: _query,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _search(),
+              decoration: InputDecoration(
+                labelText: 'Google에서 장소 검색',
+                hintText: '예: 성산일출봉',
+                suffixIcon: _searching
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : IconButton(
+                        tooltip: '검색',
+                        icon: const Icon(Icons.search),
+                        onPressed: _search,
+                      ),
+              ),
+            ),
+            if (_searchError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  _searchError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (_results != null && _results!.isNotEmpty)
+              Column(
+                children: [
+                  for (final result in _results!)
+                    ListTile(
+                      key: ValueKey('search-${result.googlePlaceId}'),
+                      dense: true,
+                      leading: Icon(result.category.icon),
+                      title: Text(result.name),
+                      subtitle: result.address == null
+                          ? null
+                          : Text(result.address!),
+                      onTap: () => _pick(result),
+                    ),
+                ],
+              ),
+            if (_picked != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Chip(
+                  avatar: const Icon(Icons.place, size: 16),
+                  label: const Text('검색한 장소 (지도 위치 포함)'),
+                  onDeleted: () => setState(() => _picked = null),
+                ),
+              ),
+            const SizedBox(height: 8),
+            TextField(
               key: const Key('place-name'),
               controller: _name,
-              autofocus: true,
+              onChanged: (_) => _unlinkIfEdited(),
               maxLength: 60,
               decoration: const InputDecoration(
                 labelText: '장소 이름',
@@ -539,6 +668,7 @@ class _AddPlaceDialogState extends State<_AddPlaceDialog> {
             ),
             TextField(
               controller: _address,
+              onChanged: (_) => _unlinkIfEdited(),
               maxLength: 200,
               decoration: const InputDecoration(labelText: '주소 (선택)'),
             ),
@@ -567,6 +697,7 @@ class _AddPlaceDialogState extends State<_AddPlaceDialog> {
               category: _category,
               address: _address.text.trim(),
               memo: _memo.text.trim(),
+              picked: _picked,
             ));
           },
           child: const Text('올리기'),
